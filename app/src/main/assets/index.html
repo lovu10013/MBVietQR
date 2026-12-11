@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MB Bank VietQR</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #F4F6FB;
+      color: #0F172A;
+      padding-bottom: 32px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    header {
+      background: linear-gradient(135deg, #0F17A6, #141ED2);
+      color: #fff;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 10px rgba(15, 23, 166, 0.2);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 16px; font-weight: 800; letter-spacing: 0.2px; }
+    .brand p { font-size: 11px; color: #C7D2FE; margin-top: 2px; }
+    .btn-top {
+      background: #fff;
+      color: #141ED2;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-top:active { transform: scale(0.97); }
+    .wrap { max-width: 520px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: #fff;
+      border-radius: 18px;
+      border: 1px solid #E2E8F0;
+      padding: 16px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+    .qr-box { display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .qr-frame {
+      position: relative;
+      padding: 10px;
+      border: 2px solid #E0E7FF;
+      border-radius: 16px;
+      background: #fff;
+    }
+    canvas#qrCanvas { display: block; width: 224px; height: 224px; image-rendering: pixelated; }
+    .invalid-overlay {
+      position: absolute; inset: 0; background: rgba(255,255,255,0.95);
+      border-radius: 14px; display: none; flex-direction: column;
+      align-items: center; justify-content: center; padding: 16px; color: #BE123C;
+      font-size: 13px; font-weight: 700;
+    }
+    .invalid-overlay.show { display: flex; }
+    .acc-name { font-size: 17px; font-weight: 800; margin-top: 12px; }
+    .acc-no { font-family: monospace; font-size: 15px; font-weight: 700; color: #141ED2; margin-top: 2px; }
+    .summary {
+      width: 100%; margin-top: 12px; background: #F8FAFC; border: 1px solid #E2E8F0;
+      border-radius: 12px; padding: 10px 12px; font-size: 13px;
+    }
+    .summary-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+    .summary-row + .summary-row { border-top: 1px solid #E2E8F0; margin-top: 4px; padding-top: 8px; }
+    .memo-pill {
+      font-family: monospace; font-size: 15px; font-weight: 800;
+      color: #0F17A6; background: #EEF2FF; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.8px;
+    }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 14px; }
+    .btn-primary {
+      background: #141ED2; color: #fff; border: none; border-radius: 12px;
+      height: 44px; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.45; }
+    .btn-secondary {
+      background: #F1F5F9; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 12px;
+      height: 44px; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .label { font-size: 13px; font-weight: 700; color: #1E293B; }
+    .btn-link {
+      background: #EEF2FF; color: #141ED2; border: none; border-radius: 8px;
+      padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .input-row { display: flex; gap: 8px; }
+    input[type="text"] {
+      width: 100%; height: 46px; border: 1.5px solid #CBD5E1; border-radius: 12px;
+      padding: 0 12px; font-size: 16px; font-weight: 700; outline: none; color: #0F172A;
+    }
+    input[type="text"]:focus { border-color: #141ED2; }
+    input#memoInput { font-family: monospace; letter-spacing: 1.2px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 4px 8px; border-radius: 8px; border: 1px solid;
+    }
+    .badge.ok { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
+    .badge.err { background: #FFF1F2; color: #BE123C; border-color: #FECDD3; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      background: #F1F5F9; border: none; border-radius: 8px; padding: 7px 10px;
+      font-size: 12px; font-weight: 600; color: #334155; cursor: pointer;
+    }
+    .chip.clear { background: #FFF1F2; color: #BE123C; }
+    .mode-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #F1F5F9; }
+    .seg { display: inline-flex; background: #F1F5F9; padding: 3px; border-radius: 10px; }
+    .seg button {
+      border: none; background: transparent; padding: 6px 10px; border-radius: 8px;
+      font-size: 12px; font-weight: 700; color: #64748B; cursor: pointer;
+    }
+    .seg button.active { background: #fff; color: #141ED2; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .note {
+      margin-top: 12px; background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 12px;
+      padding: 10px 12px; font-size: 12px; line-height: 1.45; color: #78350F;
+    }
+    .hist-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 10px; border-radius: 10px; border: 1px solid #E2E8F0; background: #F8FAFC; margin-top: 8px;
+    }
+    .hist-memo { font-family: monospace; font-size: 14px; font-weight: 800; }
+    .hist-meta { font-size: 11px; color: #64748B; margin-top: 2px; }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #0F172A; color: #fff; padding: 10px 16px; border-radius: 12px;
+      font-size: 13px; font-weight: 600; display: none; z-index: 50; white-space: nowrap;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div>
+        <h1>MB Bank VietQR</h1>
+        <p>12 ký tự thường (chữ + số) • Không chứa QR</p>
+      </div>
+    </div>
+    <button id="btnNewTop" class="btn-top" type="button">+ Tạo mã mới</button>
+  </header>
+
+  <div class="wrap">
+    <!-- QR Card -->
+    <div class="card qr-box">
+      <div class="qr-frame">
+        <canvas id="qrCanvas" width="248" height="248"></canvas>
+        <div id="invalidOverlay" class="invalid-overlay">Nội dung chưa hợp lệ!<br/>Cần đúng 12 ký tự thường (chữ + số), không chứa "QR".</div>
+      </div>
+      <div class="acc-name">LO VAN VU</div>
+      <div class="acc-no">MB Bank • 1282451172904</div>
+
+      <div class="summary">
+        <div class="summary-row">
+          <span style="color:#64748B">Số tiền</span>
+          <strong id="cardAmt">Người chuyển tự nhập</strong>
+        </div>
+        <div class="summary-row">
+          <span style="color:#64748B">Nội dung</span>
+          <span id="cardMemo" class="memo-pill"></span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="btnSavePng" class="btn-primary" type="button">Lưu ảnh QR</button>
+        <button id="btnCopyAll" class="btn-secondary" type="button">Chép STK + ND</button>
+      </div>
+    </div>
+
+    <!-- Form Card -->
+    <div class="card">
+      <div class="label-row">
+        <span class="label">Nội dung chuyển khoản (12 ký tự)</span>
+        <button id="btnRegen" class="btn-link" type="button">Đổi mã</button>
+      </div>
+      <div class="input-row">
+        <input id="memoInput" type="text" maxlength="12" autocomplete="off" spellcheck="false" />
+        <button id="btnCopyMemo" class="btn-secondary" style="width:84px;height:46px" type="button">Chép</button>
+      </div>
+      <div class="badges">
+        <span id="bLen" class="badge"></span>
+        <span id="bLower" class="badge"></span>
+        <span id="bMix" class="badge"></span>
+        <span id="bNoQR" class="badge"></span>
+      </div>
+
+      <div style="margin-top:16px">
+        <div class="label-row">
+          <span class="label">Số tiền (VNĐ — không bắt buộc)</span>
+        </div>
+        <input id="amountInput" type="text" inputmode="numeric" placeholder="0" autocomplete="off" />
+        <div class="chips">
+          <button class="chip" data-amt="50000" type="button">50.000</button>
+          <button class="chip" data-amt="100000" type="button">100.000</button>
+          <button class="chip" data-amt="200000" type="button">200.000</button>
+          <button class="chip" data-amt="500000" type="button">500.000</button>
+          <button class="chip" data-amt="1000000" type="button">1.000.000</button>
+          <button class="chip clear" data-amt="" type="button">Xóa</button>
+        </div>
+      </div>
+
+      <div class="mode-row">
+        <span class="label">Loại QR (Tag 01)</span>
+        <div class="seg">
+          <button id="m12" type="button">Động (12)</button>
+          <button id="m11" type="button">Tĩnh (11)</button>
+        </div>
+      </div>
+
+      <div class="note">
+        <strong>Lưu ý sao kê MB Bank:</strong> Chuỗi VietQR do app tạo chỉ chứa đúng 12 ký tự thường, tuyệt đối không có "QR". Nếu app ngân hàng của người chuyển tự thêm chữ "QR " khi quét mã, hãy bấm <strong>Chép STK + ND</strong> để dán thủ công.
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="card">
+      <div class="label-row">
+        <span class="label">Lịch sử mã đã tạo (<span id="histCount">0</span>)</span>
+        <button id="btnClearHist" class="btn-link" style="background:#FFF1F2;color:#BE123C;display:none" type="button">Xóa hết</button>
+      </div>
+      <div id="histEmpty" style="font-size:12px;color:#64748B;text-align:center;padding:12px 0">Chưa có mã nào được lưu.</div>
+      <div id="histList"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function () {
+      const QR_ENGINE = (function () {
+        const EXP = new Uint8Array(512);
+        const LOG = new Uint8Array(256);
+        let x = 1;
+        for (let i = 0; i < 255; i++) {
+          EXP[i] = x;
+          LOG[x] = i;
+          x <<= 1;
+          if (x & 0x100) x ^= 0x11d;
+        }
+        for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+        function gfMul(a, b) {
+          return a === 0 || b === 0 ? 0 : EXP[LOG[a] + LOG[b]];
+        }
+
+        function rsGeneratorPoly(degree) {
+          let poly = [1];
+          for (let i = 0; i < degree; i++) {
+            const next = new Array(poly.length + 1).fill(0);
+            const root = EXP[i];
+            for (let j = 0; j < poly.length; j++) {
+              next[j] ^= poly[j];
+              next[j + 1] ^= gfMul(poly[j], root);
+            }
+            poly = next;
+          }
+          return poly;
+        }
+
+        function rsComputeRemainder(data, ecLen) {
+          const gen = rsGeneratorPoly(ecLen);
+          const rem = new Uint8Array(ecLen);
+          for (let i = 0; i < data.length; i++) {
+            const factor = data[i] ^ rem[0];
+            for (let j = 0; j < ecLen - 1; j++) rem[j] = rem[j + 1];
+            rem[ecLen - 1] = 0;
+            for (let j = 0; j < ecLen; j++) {
+              rem[j] ^= gfMul(gen[j + 1], factor);
+            }
+          }
+          return rem;
+        }
+
+        // ECC Level M specs for Versions 1..10: [ecPerBlock, [[count, dataLen], ...]]
+        const VERSIONS_M = {
+          1:  [10, [[1, 16]]],
+          2:  [16, [[1, 28]]],
+          3:  [26, [[1, 44]]],
+          4:  [18, [[2, 32]]],
+          5:  [24, [[2, 43]]],
+          6:  [16, [[4, 27]]],
+          7:  [18, [[4, 31]]],
+          8:  [22, [[2, 38], [2, 39]]],
+          9:  [22, [[3, 36], [2, 37]]],
+          10: [26, [[4, 43], [1, 44]]],
+        };
+
+        const ALIGN_POS = {
+          1: [],
+          2: [6, 18],
+          3: [6, 22],
+          4: [6, 26],
+          5: [6, 30],
+          6: [6, 34],
+          7: [6, 22, 38],
+          8: [6, 24, 42],
+          9: [6, 26, 46],
+          10: [6, 28, 50],
+        };
+
+        const VERSION_BITS = {
+          7: 0x07C94,
+          8: 0x085BC,
+          9: 0x09A99,
+          10: 0x0A4D3,
+        };
+
+        function formatBitsM(mask) {
+          // ECC M = 00
+          const data = (0 << 3) | mask;
+          let rem = data << 10;
+          for (let i = 14; i >= 10; i--) {
+            if ((rem >> i) & 1) rem ^= 0x537 << (i - 10);
+          }
+          return ((data << 10) | rem) ^ 0x5412;
+        }
+
+        function encode(text) {
+          const bytes = [];
+          for (let i = 0; i < text.length; i++) {
+            bytes.push(text.charCodeAt(i) & 0xFF);
+          }
+
+          // Pick smallest version 1..10 that fits bytes in Byte mode (ECC M)
+          let ver = 1;
+          let totalDataCw = 0;
+          for (let v = 1; v <= 10; v++) {
+            const groups = VERSIONS_M[v][1];
+            const cap = groups.reduce((acc, g) => acc + g[0] * g[1], 0);
+            const headerBits = 4 + (v <= 9 ? 8 : 16);
+            if (headerBits + bytes.length * 8 <= cap * 8) {
+              ver = v;
+              totalDataCw = cap;
+              break;
+            }
+          }
+
+          // Build bit stream: mode 0100 (Byte) + char count + data + terminator + pad
+          const bits = [];
+          function pushBits(val, len) {
+            for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+          }
+          pushBits(0b0100, 4);
+          pushBits(bytes.length, ver <= 9 ? 8 : 16);
+          for (const b of bytes) pushBits(b, 8);
+
+          const maxBits = totalDataCw * 8;
+          const termLen = Math.min(4, maxBits - bits.length);
+          pushBits(0, termLen);
+          while (bits.length % 8 !== 0) bits.push(0);
+
+          const dataCw = [];
+          for (let i = 0; i < bits.length; i += 8) {
+            let b = 0;
+            for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+            dataCw.push(b);
+          }
+          const padBytes = [0xEC, 0x11];
+          let padIdx = 0;
+          while (dataCw.length < totalDataCw) {
+            dataCw.push(padBytes[padIdx % 2]);
+            padIdx++;
+          }
+
+          // Split into RS blocks & interleave
+          const [ecLen, groups] = VERSIONS_M[ver];
+          const dataBlocks = [];
+          const ecBlocks = [];
+          let offset = 0;
+          for (const [count, len] of groups) {
+            for (let b = 0; b < count; b++) {
+              const blk = dataCw.slice(offset, offset + len);
+              offset += len;
+              dataBlocks.push(blk);
+              ecBlocks.push(rsComputeRemainder(blk, ecLen));
+            }
+          }
+
+          const codewords = [];
+          const maxDataLen = Math.max(...dataBlocks.map(b => b.length));
+          for (let i = 0; i < maxDataLen; i++) {
+            for (const blk of dataBlocks) {
+              if (i < blk.length) codewords.push(blk[i]);
+            }
+          }
+          for (let i = 0; i < ecLen; i++) {
+            for (const ec of ecBlocks) codewords.push(ec[i]);
+          }
+
+          // Initialize matrix
+          const size = 17 + 4 * ver;
+          const mat = Array.from({ length: size }, () => new Int8Array(size));
+          const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+
+          function setFunc(r, c, dark) {
+            if (r < 0 || r >= size || c < 0 || c >= size) return;
+            mat[r][c] = dark ? 1 : 0;
+            isFunc[r][c] = 1;
+          }
+
+          // Finder patterns + separators
+          function drawFinder(top, left) {
+            for (let dr = -1; dr <= 7; dr++) {
+              for (let dc = -1; dc <= 7; dc++) {
+                const r = top + dr;
+                const c = left + dc;
+                if (r < 0 || r >= size || c < 0 || c >= size) continue;
+                const dark =
+                  (dr >= 0 && dr <= 6 && (dc === 0 || dc === 6)) ||
+                  (dc >= 0 && dc <= 6 && (dr === 0 || dr === 6)) ||
+                  (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4);
+                setFunc(r, c, dark);
+              }
+            }
+          }
+          drawFinder(0, 0);
+          drawFinder(0, size - 7);
+          drawFinder(size - 7, 0);
+
+          // Alignment patterns
+          const aligns = ALIGN_POS[ver];
+          for (let i = 0; i < aligns.length; i++) {
+            for (let j = 0; j < aligns.length; j++) {
+              const cr = aligns[i];
+              const cc = aligns[j];
+              if (isFunc[cr][cc]) continue;
+              for (let dr = -2; dr <= 2; dr++) {
+                for (let dc = -2; dc <= 2; dc++) {
+                  const dist = Math.max(Math.abs(dr), Math.abs(dc));
+                  setFunc(cr + dr, cc + dc, dist === 2 || dist === 0);
+                }
+              }
+            }
+          }
+
+          // Timing patterns
+          for (let i = 8; i < size - 8; i++) {
+            if (!isFunc[6][i]) setFunc(6, i, i % 2 === 0);
+            if (!isFunc[i][6]) setFunc(i, 6, i % 2 === 0);
+          }
+
+          // Dark module
+          setFunc(size - 8, 8, true);
+
+          // Reserve format info areas
+          for (let i = 0; i < 9; i++) {
+            if (!isFunc[8][i]) setFunc(8, i, false);
+            if (!isFunc[i][8]) setFunc(i, 8, false);
+          }
+          for (let i = size - 8; i < size; i++) {
+            if (!isFunc[8][i]) setFunc(8, i, false);
+            if (!isFunc[i][8]) setFunc(i, 8, false);
+          }
+
+          // Version info for v >= 7
+          if (ver >= 7) {
+            const vb = VERSION_BITS[ver];
+            for (let i = 0; i < 18; i++) {
+              const bit = ((vb >> i) & 1) === 1;
+              const a = Math.floor(i / 3);
+              const b = size - 11 + (i % 3);
+              setFunc(a, b, bit);
+              setFunc(b, a, bit);
+            }
+          }
+
+          // Place data bits in zigzag
+          const cwBits = [];
+          for (const cw of codewords) {
+            for (let b = 7; b >= 0; b--) cwBits.push((cw >> b) & 1);
+          }
+
+          let bitIdx = 0;
+          let up = true;
+          for (let right = size - 1; right >= 1; right -= 2) {
+            if (right === 6) right = 5;
+            for (let step = 0; step < size; step++) {
+              const r = up ? size - 1 - step : step;
+              for (let dx = 0; dx < 2; dx++) {
+                const c = right - dx;
+                if (!isFunc[r][c]) {
+                  mat[r][c] = bitIdx < cwBits.length ? cwBits[bitIdx++] : 0;
+                }
+              }
+            }
+            up = !up;
+          }
+
+          function applyMask(mask) {
+            const m = mat.map(row => Int8Array.from(row));
+            for (let r = 0; r < size; r++) {
+              for (let c = 0; c < size; c++) {
+                if (isFunc[r][c]) continue;
+                let inv = false;
+                if (mask === 0) inv = (r + c) % 2 === 0;
+                else if (mask === 1) inv = r % 2 === 0;
+                else if (mask === 2) inv = c % 3 === 0;
+                else if (mask === 3) inv = (r + c) % 3 === 0;
+                else if (mask === 4) inv = (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+                else if (mask === 5) inv = ((r * c) % 2) + ((r * c) % 3) === 0;
+                else if (mask === 6) inv = (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+                else if (mask === 7) inv = (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+                if (inv) m[r][c] ^= 1;
+              }
+            }
+            // Write format bits
+            const fb = formatBitsM(mask);
+            for (let i = 0; i <= 5; i++) m[8][i] = (fb >> (14 - i)) & 1;
+            m[8][7] = (fb >> 8) & 1;
+            m[8][8] = (fb >> 7) & 1;
+            m[7][8] = (fb >> 6) & 1;
+            for (let i = 9; i < 15; i++) m[14 - i][8] = (fb >> (14 - i)) & 1;
+
+            for (let i = 0; i < 8; i++) m[8][size - 1 - i] = (fb >> i) & 1;
+            for (let i = 8; i < 15; i++) m[size - 15 + i][8] = (fb >> i) & 1;
+            m[size - 8][8] = 1;
+            return m;
+          }
+
+          function penalty(m) {
+            let score = 0;
+            // N1: runs of 5+
+            for (let r = 0; r < size; r++) {
+              let run = 1;
+              for (let c = 1; c < size; c++) {
+                if (m[r][c] === m[r][c - 1]) {
+                  run++;
+                  if (run === 5) score += 3;
+                  else if (run > 5) score += 1;
+                } else run = 1;
+              }
+            }
+            for (let c = 0; c < size; c++) {
+              let run = 1;
+              for (let r = 1; r < size; r++) {
+                if (m[r][c] === m[r - 1][c]) {
+                  run++;
+                  if (run === 5) score += 3;
+                  else if (run > 5) score += 1;
+                } else run = 1;
+              }
+            }
+            // N2: 2x2 blocks
+            for (let r = 0; r < size - 1; r++) {
+              for (let c = 0; c < size - 1; c++) {
+                const v = m[r][c];
+                if (v === m[r][c + 1] && v === m[r + 1][c] && v === m[r + 1][c + 1]) {
+                  score += 3;
+                }
+              }
+            }
+            // N4: dark ratio
+            let dark = 0;
+            for (let r = 0; r < size; r++) {
+              for (let c = 0; c < size; c++) dark += m[r][c];
+            }
+            const pct = (dark * 100) / (size * size);
+            score += Math.floor(Math.abs(pct - 50) / 5) * 10;
+            return score;
+          }
+
+          let bestMat = null;
+          let bestScore = Infinity;
+          for (let mask = 0; mask < 8; mask++) {
+            const cand = applyMask(mask);
+            const sc = penalty(cand);
+            if (sc < bestScore) {
+              bestScore = sc;
+              bestMat = cand;
+            }
+          }
+          return { size, modules: bestMat };
+        }
+
+        return { encode };
+      })();
+
+      const BANK_BIN = '970422';
+      const ACCOUNT_NO = '1282451172904';
+      const ACCOUNT_NAME = 'LO VAN VU';
+      const STORAGE_KEY = 'mb_vietqr_android_hist_v1';
+
+      const state = { memo: '', amount: '', qrMode: '12', history: [] };
+      const $ = id => document.getElementById(id);
+
+      let toastTimer = null;
+      function showToast(msg) {
+        $('toast').textContent = msg;
+        $('toast').classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2200);
+      }
+
+      function copyText(text, msg) {
+        if (window.AndroidBridge && typeof window.AndroidBridge.copyToClipboard === 'function') {
+          window.AndroidBridge.copyToClipboard(text);
+          showToast(msg);
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => fallbackCopy(text, msg));
+        } else {
+          fallbackCopy(text, msg);
+        }
+      }
+
+      function fallbackCopy(text, msg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast(msg); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function randInt(max) {
+        if (window.crypto && window.crypto.getRandomValues) {
+          const a = new Uint32Array(1);
+          window.crypto.getRandomValues(a);
+          return a[0] % max;
+        }
+        return Math.floor(Math.random() * max);
+      }
+
+      function generateMemo12(prev) {
+        const letters = 'abcdefghijklmnopqrstuvwxyz';
+        const digits = '0123456789';
+        for (let k = 0; k < 200; k++) {
+          const nd = 3 + randInt(4);
+          const nl = 12 - nd;
+          const arr = [];
+          for (let i = 0; i < nl; i++) arr.push(letters[randInt(letters.length)]);
+          for (let i = 0; i < nd; i++) arr.push(digits[randInt(digits.length)]);
+          for (let i = arr.length - 1; i > 0; i--) {
+            const j = randInt(i + 1);
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+          }
+          const s = arr.join('');
+          if (s.length === 12 && /^[a-z0-9]{12}$/.test(s) && /[a-z]/.test(s) && /[0-9]/.test(s) && !/qr/i.test(s) && s !== prev) {
+            return s;
+          }
+        }
+        return 'a8x4m2p9k7n3';
+      }
+
+      function validate(m) {
+        const okLen = m.length === 12;
+        const okLower = m.length > 0 && /^[a-z0-9]+$/.test(m);
+        const okMix = /[a-z]/.test(m) && /[0-9]/.test(m);
+        const okNoQR = !/qr/i.test(m);
+        return { valid: okLen && okLower && okMix && okNoQR, okLen, okLower, okMix, okNoQR };
+      }
+
+      function tlv(t, v) { const s = String(v); return t + String(s.length).padStart(2, '0') + s; }
+      function crc16(str) {
+        let crc = 0xFFFF;
+        for (let i = 0; i < str.length; i++) {
+          crc ^= (str.charCodeAt(i) & 0xFF) << 8;
+          for (let j = 0; j < 8; j++) crc = (crc & 0x8000) ? (((crc << 1) ^ 0x1021) & 0xFFFF) : ((crc << 1) & 0xFFFF);
+        }
+        return crc.toString(16).toUpperCase().padStart(4, '0');
+      }
+
+      function buildPayload(memo, amount, mode) {
+        const bene = tlv('00', BANK_BIN) + tlv('01', ACCOUNT_NO);
+        const merch = tlv('00', 'A000000727') + tlv('01', bene) + tlv('02', 'QRIBFTTA');
+        let p = tlv('00', '01') + tlv('01', mode) + tlv('38', merch) + tlv('53', '704');
+        const amt = String(amount || '').replace(/\D/g, '');
+        if (amt && Number(amt) > 0) p += tlv('54', String(Number(amt)));
+        p += tlv('58', 'VN');
+        if (memo) p += tlv('62', tlv('08', memo));
+        p += '6304';
+        return p + crc16(p);
+      }
+
+      function fmtVND(s) {
+        const d = String(s || '').replace(/\D/g, '');
+        return d && Number(d) > 0 ? Number(d).toLocaleString('vi-VN') : '';
+      }
+
+      function drawQR(canvas, text) {
+        const ctx = canvas.getContext('2d');
+        const sz = canvas.width;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, sz, sz);
+        const qr = QR_ENGINE.encode(text);
+        const qz = 3;
+        const tot = qr.size + qz * 2;
+        const cell = Math.floor(sz / tot);
+        const off = Math.floor((sz - cell * tot) / 2);
+        ctx.fillStyle = '#0B1178';
+        for (let r = 0; r < qr.size; r++) {
+          for (let c = 0; c < qr.size; c++) {
+            if (qr.modules[r][c]) ctx.fillRect(off + (c + qz) * cell, off + (r + qz) * cell, cell, cell);
+          }
+        }
+      }
+
+      function setBadge(id, ok, txt) {
+        const el = $(id);
+        el.className = 'badge ' + (ok ? 'ok' : 'err');
+        el.textContent = (ok ? '✓ ' : '✗ ') + txt;
+      }
+
+      function saveHist() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.history.slice(0, 50))); } catch (e) {}
+      }
+
+      function renderHist() {
+        $('histCount').textContent = String(state.history.length);
+        $('histEmpty').style.display = state.history.length ? 'none' : 'block';
+        $('btnClearHist').style.display = state.history.length ? 'inline-block' : 'none';
+        $('histList').innerHTML = state.history.map(item => `
+          <div class="hist-item">
+            <div data-load="${item.memo}" style="flex:1;cursor:pointer">
+              <div class="hist-memo">${item.memo}</div>
+              <div class="hist-meta">${item.amount ? fmtVND(item.amount) + ' đ' : 'Tự nhập tiền'} • ${item.time}</div>
+            </div>
+            <button class="btn-link" data-copy="${item.memo}" type="button">Chép</button>
+          </div>
+        `).join('');
+      }
+
+      function render() {
+        const ck = validate(state.memo);
+        if ($('memoInput').value !== state.memo) $('memoInput').value = state.memo;
+        setBadge('bLen', ck.okLen, 'Đủ 12 ký tự');
+        setBadge('bLower', ck.okLower, 'Chữ thường & số');
+        setBadge('bMix', ck.okMix, 'Có chữ + số');
+        setBadge('bNoQR', ck.okNoQR, 'Không chứa "QR"');
+
+        $('m12').className = state.qrMode === '12' ? 'active' : '';
+        $('m11').className = state.qrMode === '11' ? 'active' : '';
+        $('cardAmt').textContent = state.amount ? fmtVND(state.amount) + ' VNĐ' : 'Người chuyển tự nhập';
+        $('cardMemo').textContent = state.memo || '—';
+
+        if (ck.valid) {
+          drawQR($('qrCanvas'), buildPayload(state.memo, state.amount, state.qrMode));
+          $('invalidOverlay').classList.remove('show');
+          $('btnSavePng').disabled = false;
+        } else {
+          $('invalidOverlay').classList.add('show');
+          $('btnSavePng').disabled = true;
+        }
+      }
+
+      function newCode() {
+        if (validate(state.memo).valid && !state.history.some(h => h.memo === state.memo)) {
+          const now = new Date();
+          state.history.unshift({
+            memo: state.memo,
+            amount: state.amount,
+            time: now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+          });
+          saveHist();
+          renderHist();
+        }
+        state.memo = generateMemo12(state.memo);
+        render();
+        showToast('Đã tạo mã mới: ' + state.memo);
+      }
+
+      function exportPng() {
+        if (!validate(state.memo).valid) return;
+        const payload = buildPayload(state.memo, state.amount, state.qrMode);
+        const W = 720, H = 960;
+        const out = document.createElement('canvas');
+        out.width = W; out.height = H;
+        const ctx = out.getContext('2d');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#141ED2';
+        ctx.fillRect(0, 0, W, 130);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('MB BANK • VIETQR', W / 2, 76);
+
+        const qrc = document.createElement('canvas');
+        qrc.width = 460; qrc.height = 460;
+        drawQR(qrc, payload);
+        ctx.drawImage(qrc, (W - 460) / 2, 165);
+
+        ctx.fillStyle = '#0F172A';
+        ctx.font = 'bold 32px sans-serif';
+        ctx.fillText(ACCOUNT_NAME, W / 2, 675);
+        ctx.fillStyle = '#141ED2';
+        ctx.font = 'bold 28px monospace';
+        ctx.fillText(ACCOUNT_NO, W / 2, 718);
+
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillRect(64, 750, W - 128, 150);
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#64748B';
+        ctx.font = 'bold 22px sans-serif';
+        ctx.fillText('Số tiền:', 92, 804);
+        ctx.fillText('Nội dung:', 92, 864);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#0F172A';
+        ctx.fillText(state.amount ? fmtVND(state.amount) + ' VNĐ' : 'Người chuyển tự nhập', W - 92, 804);
+        ctx.fillStyle = '#141ED2';
+        ctx.font = 'bold 28px monospace';
+        ctx.fillText(state.memo, W - 92, 864);
+
+        const dataUrl = out.toDataURL('image/png');
+        const fname = 'MB_VietQR_' + state.memo + '.png';
+        if (window.AndroidBridge && typeof window.AndroidBridge.savePngBase64 === 'function') {
+          window.AndroidBridge.savePngBase64(dataUrl, fname);
+        } else {
+          const a = document.createElement('a');
+          a.download = fname;
+          a.href = dataUrl;
+          a.click();
+          showToast('Đã tải ' + fname);
+        }
+      }
+
+      $('btnNewTop').addEventListener('click', newCode);
+      $('btnRegen').addEventListener('click', newCode);
+      $('btnSavePng').addEventListener('click', exportPng);
+      $('btnCopyMemo').addEventListener('click', () => copyText(state.memo, 'Đã sao chép: ' + state.memo));
+      $('btnCopyAll').addEventListener('click', () => {
+        const amt = state.amount ? '\nSố tiền: ' + fmtVND(state.amount) + ' VNĐ' : '';
+        copyText('Ngân hàng: MB Bank\nSTK: ' + ACCOUNT_NO + '\nChủ TK: ' + ACCOUNT_NAME + amt + '\nNội dung: ' + state.memo, 'Đã sao chép STK + Nội dung');
+      });
+      $('memoInput').addEventListener('input', e => {
+        state.memo = e.target.value.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12);
+        e.target.value = state.memo;
+        render();
+      });
+      $('amountInput').addEventListener('input', e => {
+        const d = e.target.value.replace(/\D/g, '').slice(0, 12);
+        state.amount = d && Number(d) > 0 ? String(Number(d)) : '';
+        e.target.value = state.amount ? fmtVND(state.amount) : '';
+        render();
+      });
+      document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => {
+        state.amount = b.getAttribute('data-amt') || '';
+        $('amountInput').value = state.amount ? fmtVND(state.amount) : '';
+        render();
+      }));
+      $('m12').addEventListener('click', () => { state.qrMode = '12'; render(); });
+      $('m11').addEventListener('click', () => { state.qrMode = '11'; render(); });
+      $('btnClearHist').addEventListener('click', () => { state.history = []; saveHist(); renderHist(); });
+      $('histList').addEventListener('click', e => {
+        const cp = e.target.closest('[data-copy]');
+        if (cp) { copyText(cp.getAttribute('data-copy'), 'Đã sao chép: ' + cp.getAttribute('data-copy')); return; }
+        const ld = e.target.closest('[data-load]');
+        if (ld) {
+          const item = state.history.find(h => h.memo === ld.getAttribute('data-load'));
+          if (item) {
+            state.memo = item.memo;
+            state.amount = item.amount || '';
+            $('amountInput').value = state.amount ? fmtVND(state.amount) : '';
+            render();
+            showToast('Đã mở lại: ' + item.memo);
+          }
+        }
+      });
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        if (Array.isArray(saved)) state.history = saved;
+      } catch (e) {}
+      state.memo = generateMemo12('');
+      render();
+      renderHist();
+    })();
+  </script>
+</body>
+</html>

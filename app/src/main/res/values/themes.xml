@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.MBVietQR" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:statusBarColor">#0F17A6</item>
+        <item name="android:navigationBarColor">#F4F6FB</item>
+    </style>
+</resources>
